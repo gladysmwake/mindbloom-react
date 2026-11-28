@@ -4,6 +4,16 @@ import { env } from '../config/env.js';
 import { TokenPayload } from '../types/index.js';
 import { ResponseUtil } from '../utils/response.js';
 
+/**
+ * JWT authentication middleware.
+ *
+ * Reads the access token from either:
+ * - `Authorization: Bearer <token>` header (all standard routes)
+ * - `?token=<token>` query param (SSE /stream endpoints only — EventSource can't set headers)
+ *
+ * Verifies the token with HS256 and populates `req.user` with the decoded payload.
+ * Returns 401 if the token is missing, expired, or invalid.
+ */
 export const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
   const queryToken =
