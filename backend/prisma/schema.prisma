@@ -1,0 +1,289 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -------------------------------------------------------------
+// ENUMS
+// -------------------------------------------------------------
+
+enum UserRole {
+  GUEST
+  MEMBER
+  PEER_MENTOR
+  MODERATOR
+  ADMIN
+}
+
+enum AgeBand {
+  TEEN_13_17
+  YOUNG_ADULT_18_24
+  ADULT_25_PLUS
+}
+
+enum Gender {
+  FEMALE
+  MALE
+  NON_BINARY
+  PREFER_NOT_TO_SAY
+  CUSTOM
+}
+
+// -------------------------------------------------------------
+// 1. USER & AUTH MODELS
+// -------------------------------------------------------------
+
+model User {
+  id               String       @id @default(uuid())
+  nickname         String       // Display name (non-unique for privacy)
+  contact          String?      @unique // Canonical email or E.164 phone
+  contactVerified  Boolean      @default(false)
+  passwordHash     String       // Argon2id hash
+  role             UserRole     @default(MEMBER)
+  
+  // Demographics & Personalization Telemetry
+  ageBand          AgeBand?
+  gender           Gender?
+  genderCustom     String?
+  primaryStruggles String[]     @default([]) // e.g. ["Anxiety", "Sleep", "Academic Stress", "Burnout", "Loneliness"]
+  interests        String[]     @default([]) // e.g. ["music", "art", "writing", "gaming", "outdoors", "mindfulness"]
+  
+  // Profile & Discreet Mode Settings
+  avatarId         String?      @default("avatar-default")
+  bio              String?      @default("")
+  city             String?
+  country          String?
+  countryId        String?
+  locationLat      Float?
+  locationLon      Float?
+  discreetMode     Boolean      @default(false)
+  discreetPhrase   String?      @default("Study notes & calculus exercises")
+  discreetAppIcon  String?      @default("calculator")
+  pinHash          String?      // Optional 4-digit security PIN for biometric lock
+  pushToken        String?      // Expo push token for circle chat + event notifications
+
+  // Relations
+  refreshTokens    RefreshToken[]
+  moodCheckIns     MoodCheckIn[]
+  gameSessions     GameSession[]
+  favouriteGames   FavouriteGame[]
+  smallWins        SmallWin[]
+  circleMessages   CircleMessage[]
+  eventRsvps       EventRsvp[]
+  stories          Story[]
+
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([contact])
+}
+
+model RefreshToken {
+  id         String   @id @default(uuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revoked    Boolean  @default(false)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+model OtpCode {
+  id        String   @id @default(uuid())
+  contact   String
+  codeHash  String
+  purpose   String   // "VERIFY_CONTACT" | "RESET_PASSWORD"
+  attempts  Int      @default(0)
+  used      Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([contact, purpose, createdAt])
+}
+
+// -------------------------------------------------------------
+// 2. MOOD & PERSONALIZATION TELEMETRY
+// (NOTE: Private Journal diaries stay 100% on the user's phone!)
+// -------------------------------------------------------------
+
+model MoodCheckIn {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  moodScore      Int      // 1 (heavy/exhausted) to 5 (blooming/joyful)
+  moodLabel      String   // e.g. "Peaceful", "Anxious", "Grateful", "Overwhelmed"
+  energyLevel    Int?     // 1 to 5 scale
+  triggers       String[] @default([]) // e.g. ["Academics", "Work", "Sleep", "Family", "Commute"]
+  
+  // What tools did they reach for, and did it help?
+  toolsUsed      String[] @default([]) // e.g. ["bubble-pop", "canopy-runner", "soundscape-rain", "breathing"]
+  helpfulRating  Int?     // 1 to 5 rating of relief
+  note           String?  // Optional short non-confidential context
+  
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// -------------------------------------------------------------
+// 3. BLOOMS ARCADE MODELS
+// -------------------------------------------------------------
+
+model GameSession {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  gameId        String   // e.g. "canopy-runner", "bubble-pop", "bloom-blocks"
+  gameTitle     String
+  
+  currentLevel  Int      @default(1)
+  score         Int      @default(0)
+  highScore     Int      @default(0)
+  statePayload  Json?    // Polymorphic checkpoint payload
+  timeSpentSecs Int      @default(0)
+  
+  lastPlayedAt  DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, gameId])
+  @@index([userId, lastPlayedAt])
+}
+
+model FavouriteGame {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId    String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, gameId])
+  @@index([userId])
+}
+
+// -------------------------------------------------------------
+// 4. COMMUNITY SANCTUARY & BARAZA SPACES
+// -------------------------------------------------------------
+
+model CommunitySpace {
+  id                String    @id @default(uuid())
+  slug              String    @unique
+  title             String
+  category          String    // e.g. "baraza", "wellness", "creative"
+  circlePurpose     String?   // Short tagline shown in the circle header
+  description       String?
+  ageGroup          String    @default("all")     // "13-17" | "18-24" | "25+" | "all"
+  allowedGenders    String[]  @default([])        // [] = all genders; e.g. ["female", "non_binary"]
+  issues            String[]  @default([])        // e.g. ["anxiety", "academic_stress"]
+  interests         String[]  @default([])        // e.g. ["music", "art"]
+  maxMembers        Int       @default(12)
+  memberCount       Int       @default(0)
+  activeNow         Int       @default(0)
+  isSensitive       Boolean   @default(false)
+  requiresSafetyAck Boolean   @default(false)
+  isOverflowCohort  Boolean   @default(false)     // true when auto-spawned as _part2/_part3
+  parentCircleId    String?                       // id of the original circle
+  cohortNumber      Int       @default(1)
+  sortOrder         Int       @default(0)
+  createdAt         DateTime  @default(now())
+
+  @@index([ageGroup])
+  @@index([slug])
+}
+
+// -------------------------------------------------------------
+// 5. SMALL WINS
+// -------------------------------------------------------------
+
+model SmallWin {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title       String
+  category    String   // e.g. "mindfulness", "routine", "courage", "healing"
+  cheerCount  Int      @default(0)
+  isPublic    Boolean  @default(false)
+  
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model CircleMessage {
+  id          String   @id @default(uuid())
+  circleId    String
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  senderName  String
+  senderEmoji String   @default("🌱")
+  text        String   @default("")
+  voiceNote   Json?
+  replyTo     Json?
+  reactions   Json     @default("{}")
+  edited      Boolean  @default(false)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([circleId, createdAt])
+  @@index([userId])
+}
+
+model EventRsvp {
+  id         String   @id @default(uuid())
+  eventId    String
+  userId     String
+  ticketCode String?
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, eventId])
+  @@index([eventId])
+}
+
+model MessageReport {
+  id         String   @id @default(uuid())
+  circleId   String
+  messageId  String
+  reporterId String
+  reason     String   @default("safety")
+  details    String?
+  status     String   @default("OPEN") // OPEN | DISMISSED | ACTIONED
+  reviewedBy String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([messageId, reporterId])
+  @@index([status, createdAt])
+  @@index([circleId])
+}
+
+model Story {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  authorName  String   @default("Anonymous")
+  authorEmoji String   @default("🌊")
+  location    String   @default("Your Sanctuary")
+  title       String
+  excerpt     String
+  tag         String   @default("🌱 Therapy Journey")
+  category    String   @default("anxiety")
+  ageBand     AgeBand?
+  likes       Int      @default(1)
+  createdAt   DateTime @default(now())
+
+  @@index([ageBand, createdAt])
+  @@index([userId, createdAt])
+}
