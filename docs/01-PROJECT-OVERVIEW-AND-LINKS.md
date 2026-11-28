@@ -1,6 +1,7 @@
 # MindBloom — Project Overview, Links & Completeness
 
 ## Repositories & Live Deployments
+- **Combined Full-Stack Repository:** https://github.com/gladysmwake/mindbloom-react
 - **Frontend Repository:** https://github.com/minblooom/main-repo (`frontend/`)
 - **Backend Repository:** https://github.com/minblooom/mainrepo-backend (`mainrepo-backend/`)
 - **Live Web App (Vercel):** https://mindbloom-app-two.vercel.app

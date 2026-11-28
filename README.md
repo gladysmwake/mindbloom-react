@@ -4,7 +4,8 @@
 
 MindBloom is a full-stack digital mental health sanctuary for East African youth (`13–17` and `18+`), combining daily mood check-ins, encrypted on-device journaling, calming mini-games (Blooms Arcade), cohort-isolated peer community circles (Baraza), Chill Space stories & events, and Gemini-powered reflection (Aurora AI).
 
-## 🔗 Live Deployments
+## 🔗 Repository & Live Deployments
+- **Full-Stack GitHub Repository:** https://github.com/gladysmwake/mindbloom-react
 - **Live Web App (Vercel):** https://mindbloom-app-two.vercel.app
 - **Live Backend API (Render):** https://mainrepo-backend.onrender.com/api/v1/health
 
