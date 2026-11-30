@@ -22,7 +22,6 @@ import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { onboardingStorage } from '../../services/onboardingStorage';
 import { LegalModal } from '../legal/LegalScreen';
 import { AuthService } from '../../core/api/authService';
-import { GoogleAuthButton } from '../../components/auth/GoogleAuthButton';
 import { useI18n } from '../../services/i18n';
 import { showAlert } from '../../utils/alert';
 
@@ -410,25 +409,6 @@ export const SignupScreen = ({ navigation }) => {
                   )}
                 </TouchableOpacity>
 
-                <GoogleAuthButton
-                  disabled={loading}
-                  onSuccess={async (session) => {
-                    const prefUpdates = {};
-                    if (session?.user?.nickname) prefUpdates.nickname = session.user.nickname;
-                    if (session?.user?.ageBand) prefUpdates.ageBand = session.user.ageBand;
-                    if (Object.keys(prefUpdates).length > 0) {
-                      await onboardingStorage.savePreferences(prefUpdates);
-                    }
-                    if (!navigation) return;
-                    if (session?.isNewUser) {
-                      navigation.navigate('GentleHello');
-                    } else {
-                      await onboardingStorage.setOnboardingCompleted(true);
-                      navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
-                    }
-                  }}
-                  onError={(msg) => setErrors({ general: msg })}
-                />
 
                 {/* Sign-in Switch Link */}
                 <TouchableOpacity

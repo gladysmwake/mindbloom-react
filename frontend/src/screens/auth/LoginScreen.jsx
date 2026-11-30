@@ -15,7 +15,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { authStyles as s } from './authStyles';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { AuthService } from '../../core/api/authService';
-import { GoogleAuthButton } from '../../components/auth/GoogleAuthButton';
 import { onboardingStorage } from '../../services/onboardingStorage';
 import { useI18n } from '../../services/i18n';
 import { showAlert } from '../../utils/alert';
@@ -290,24 +289,6 @@ export const LoginScreen = ({ navigation }) => {
                     <Text style={s.primaryBtnText}>{t('come_on_in')}</Text>
                   )}
                 </TouchableOpacity>
-
-                <GoogleAuthButton
-                  disabled={loading}
-                  onSuccess={async (session) => {
-                    const prefUpdates = {};
-                    if (session?.user?.nickname) prefUpdates.nickname = session.user.nickname;
-                    if (session?.user?.ageBand) prefUpdates.ageBand = session.user.ageBand;
-                    if (Object.keys(prefUpdates).length > 0) {
-                      await onboardingStorage.savePreferences(prefUpdates);
-                    }
-                    if (session?.isNewUser && navigation) {
-                      navigation.reset({ index: 0, routes: [{ name: 'GentleHello' }] });
-                    } else {
-                      await navigateAfterLogin();
-                    }
-                  }}
-                  onError={(msg) => setErrors({ general: msg })}
-                />
 
                 <TouchableOpacity
                   onPress={goToSignup}
