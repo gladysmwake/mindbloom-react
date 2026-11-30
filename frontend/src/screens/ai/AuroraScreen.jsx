@@ -284,7 +284,10 @@ const inferSuggestedSupport = (text, avoidedMethods = []) => {
   ];
 
   const matched = candidates.find((c) => c.pattern.test(normalized));
-  if (matched && !avoidedMethods.includes(matched.method)) {
+  if (!matched) {
+    return {};
+  }
+  if (!avoidedMethods.includes(matched.method)) {
     return matched;
   }
 
@@ -1121,7 +1124,7 @@ export const AuroraContent = ({
                     </TouchableOpacity>
                   )}
 
-                  {!isUser && item.id !== '1' && (
+                  {!isUser && item.id !== '1' && (item.suggestedMethod || item.suggestedTool) && (
                     <TouchableOpacity
                       style={styles.notHelpfulBtn}
                       onPress={() => handleNotHelpfulFeedback(item)}
