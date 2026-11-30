@@ -522,6 +522,7 @@ export const AuroraContent = ({
   const [isDictating, setIsDictating] = useState(false);
   const [dictationNotice, setDictationNotice] = useState('');
   const [showIntensityPicker, setShowIntensityPicker] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
 
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -954,6 +955,15 @@ export const AuroraContent = ({
               </TouchableOpacity>
             )}
             <TouchableOpacity
+              style={styles.headerIconButton}
+              onPress={() => setShowPrivacy((v) => !v)}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Privacy info"
+            >
+              <Text style={{ fontSize: 15, color: textMuted }}>ⓘ</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
               style={styles.shieldBtn}
               onPress={() => setCrisisVisible(true)}
               activeOpacity={0.8}
@@ -989,63 +999,22 @@ export const AuroraContent = ({
               );
             })}
           </View>
-          <Text style={[styles.modeSubtitle, { color: textMuted }]}>{MODE_CONFIG[mode].desc}</Text>
         </View>
 
-        <View style={[styles.privacyNotice, { backgroundColor: cardBg, borderColor: borderCol }]}>
-          <Text style={[styles.privacyNoticeTitle, { color: textPrim }]}>Your privacy</Text>
-          <Text style={[styles.privacyNoticeText, { color: textSec }]}>
-            History is encrypted on this device. Aurora sends your message and up to 6 recent messages to Google Gemini through MindBloom’s server; MindBloom does not save chat transcripts to your account. Google's API terms govern its processing.
-          </Text>
-        </View>
+        {showPrivacy && (
+          <View style={[styles.privacyNotice, { backgroundColor: cardBg, borderColor: borderCol }]}>
+            <Text style={[styles.privacyNoticeTitle, { color: textPrim }]}>Your privacy</Text>
+            <Text style={[styles.privacyNoticeText, { color: textSec }]}>
+              History is encrypted on this device. Aurora sends your message and up to 6 recent messages to Google Gemini through MindBloom's server; MindBloom does not save chat transcripts to your account. Google's API terms govern its processing.
+            </Text>
+          </View>
+        )}
         {storageError ? (
           <Text style={styles.storageWarning} accessibilityRole="alert">
             {storageError}
           </Text>
         ) : null}
 
-        {/* Compact Distress Intensity Toggle */}
-        <View style={[styles.intensityCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
-          <TouchableOpacity
-            onPress={() => setShowIntensityPicker((prev) => !prev)}
-            activeOpacity={0.8}
-            style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
-          >
-            <Text style={[styles.intensityTitle, { color: textMuted }]}>DISTRESS INTENSITY (0–10)</Text>
-            <Text style={[styles.intensityValue, { color: accent }]}>
-              {intensityRating === null ? 'Tap to rate ▾' : `${intensityRating}/10 ▾`}
-            </Text>
-          </TouchableOpacity>
-          {showIntensityPicker && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[styles.intensityRow, { marginTop: 8 }]}
-            >
-              {Array.from({ length: 11 }, (_, idx) => {
-                const active = intensityRating === idx;
-                return (
-                  <TouchableOpacity
-                    key={`current-${idx}`}
-                    style={[
-                      styles.intensityChip,
-                      { backgroundColor: active ? accent : (theme?.bg || '#F2ECE4') },
-                    ]}
-                    onPress={() => {
-                      setIntensityRating(idx);
-                      setShowIntensityPicker(false);
-                    }}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={[styles.intensityChipText, { color: active ? '#FFFFFF' : textSec }]}>
-                      {idx}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          )}
-        </View>
 
         {/* Post-Method Check-in */}
         {activeCheckIn && (
@@ -1183,6 +1152,36 @@ export const AuroraContent = ({
             {sendError}
           </Text>
         )}
+
+        {/* Compact Distress Intensity — above input bar */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: 12, marginBottom: 6, gap: 8 }}>
+          <TouchableOpacity
+            onPress={() => setShowIntensityPicker((prev) => !prev)}
+            activeOpacity={0.8}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, backgroundColor: cardBg, borderWidth: 1, borderColor: borderCol }}
+          >
+            <Text style={{ fontSize: 11, color: textMuted }}>
+              {intensityRating === null ? '+ Rate distress' : `Distress: ${intensityRating}/10`}
+            </Text>
+          </TouchableOpacity>
+          {showIntensityPicker && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>
+              {Array.from({ length: 11 }, (_, idx) => {
+                const active = intensityRating === idx;
+                return (
+                  <TouchableOpacity
+                    key={`current-${idx}`}
+                    style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? accent : (theme?.bg || '#F2ECE4') }}
+                    onPress={() => { setIntensityRating(idx); setShowIntensityPicker(false); }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={{ fontSize: 11, color: active ? '#FFFFFF' : textSec }}>{idx}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
+        </View>
 
         {/* Input Bar */}
         <KeyboardAvoidingView
