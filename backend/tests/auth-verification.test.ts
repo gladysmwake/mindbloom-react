@@ -235,3 +235,88 @@ test('contact OTP verification issues a session only after marking the account v
     HashUtil.hash = originalHash;
   }
 });
+
+test('googleAuth rejects when GOOGLE_CLIENT_ID is not configured', async () => {
+  const originalClientId = process.env.GOOGLE_CLIENT_ID;
+  delete process.env.GOOGLE_CLIENT_ID;
+
+  try {
+    await assert.rejects(
+      () => AuthService.googleAuth({ idToken: 'fake-id-token' }),
+      (err: unknown) => {
+        const e = err as { statusCode?: number; code?: string };
+        return e.statusCode === 503 && e.code === 'GOOGLE_AUTH_NOT_CONFIGURED';
+      }
+    );
+  } finally {
+    if (originalClientId !== undefined) process.env.GOOGLE_CLIENT_ID = originalClientId;
+  }
+});
+
+test('googleAuth rejects audience mismatch and creates verified session for valid token', async () => {
+  const originalClientId = process.env.GOOGLE_CLIENT_ID;
+  const originalFetch = globalThis.fetch;
+  const originalUser = prismaMutable.user;
+  const originalRefreshToken = prismaMutable.refreshToken;
+  const originalHash = HashUtil.hash;
+
+  process.env.GOOGLE_CLIENT_ID = 'test-google-client-id.apps.googleusercontent.com';
+
+  try {
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          aud: 'wrong-client-id',
+          email: 'user@gmail.com',
+          email_verified: 'true',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+
+    await assert.rejects(
+      () => AuthService.googleAuth({ idToken: 'bad-aud-token' }),
+      (err: unknown) => (err as { code?: string }).code === 'GOOGLE_AUDIENCE_MISMATCH'
+    );
+
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          aud: 'test-google-client-id.apps.googleusercontent.com',
+          email: 'GoogleUser@Gmail.com',
+          email_verified: 'true',
+          given_name: 'Amara',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+
+    prismaMutable.user = {
+      findUnique: async () => null,
+      create: async (args: { data: { contact: string; nickname: string; contactVerified: boolean } }) => ({
+        id: 'user-google-1',
+        nickname: args.data.nickname,
+        contact: args.data.contact,
+        contactVerified: args.data.contactVerified,
+        role: 'MEMBER',
+        ageBand: null,
+        discreetMode: false,
+        createdAt: new Date(),
+      }),
+    };
+    prismaMutable.refreshToken = { create: async () => ({}) };
+    HashUtil.hash = async () => 'hashed-value';
+
+    const result = await AuthService.googleAuth({ idToken: 'valid-id-token' });
+    assert.equal(result.isNewUser, true);
+    assert.equal(result.user.contact, 'googleuser@gmail.com');
+    assert.equal(result.user.contactVerified, true);
+    assert.equal(typeof result.accessToken, 'string');
+    assert.equal(typeof result.refreshToken, 'string');
+  } finally {
+    if (originalClientId !== undefined) process.env.GOOGLE_CLIENT_ID = originalClientId;
+    else delete process.env.GOOGLE_CLIENT_ID;
+    globalThis.fetch = originalFetch;
+    prismaMutable.user = originalUser;
+    prismaMutable.refreshToken = originalRefreshToken;
+    HashUtil.hash = originalHash;
+  }
+});

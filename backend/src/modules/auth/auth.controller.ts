@@ -68,6 +68,16 @@ export class AuthController {
     }
   }
 
+  static async googleAuth(req: Request, res: Response) {
+    try {
+      const result = await AuthService.googleAuth(req.body);
+      return ResponseUtil.success(res, result, 'Welcome to your sanctuary.');
+    } catch (err: unknown) {
+      const { message, statusCode, code } = getErrorDetails(err);
+      return ResponseUtil.error(res, message, statusCode || 401, undefined, code);
+    }
+  }
+
   static async logout(req: Request, res: Response) {
     try {
       if (req.user?.userId) {

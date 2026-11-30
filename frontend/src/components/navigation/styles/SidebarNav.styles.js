@@ -4,13 +4,22 @@ import { colors } from '../../../theme/colors';
 
 export const styles = StyleSheet.create({
   sidebar: {
-    width: 240,
+    width: 244,
     backgroundColor: '#FAF5EE',
-    borderRightWidth: 1,
-    borderRightColor: 'rgba(73, 37, 66, 0.08)',
-    paddingVertical: 28,
-    paddingHorizontal: 16,
+    marginVertical: 14,
+    marginLeft: 14,
+    marginRight: 4,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(73, 37, 66, 0.08)',
+    paddingVertical: 24,
+    paddingHorizontal: 14,
     justifyContent: 'flex-start',
+    shadowColor: '#492542',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    elevation: 6,
   },
   brandContainer: {
     paddingHorizontal: 10,

@@ -41,6 +41,23 @@ export class AuthService {
   }
 
   /**
+   * Login or register with Google OAuth token
+   */
+  static async googleAuth({ idToken, accessToken, ageBand }) {
+    const res = await apiClient.post('/auth/google', {
+      idToken,
+      accessToken,
+      ageBand,
+    });
+
+    if (res.data?.success && res.data?.data) {
+      await this.saveSession(res.data.data);
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Google Sign-In failed');
+  }
+
+  /**
    * Request a 6-digit OTP for contact verification or password reset
    */
   static async sendOtp({ contact, purpose = 'VERIFY_CONTACT' }) {

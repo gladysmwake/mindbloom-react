@@ -11,6 +11,7 @@ import {
   SendOtpInput,
   VerifyOtpInput,
   ResetPasswordInput,
+  GoogleAuthInput,
 } from './auth.schema.js';
 import { TokenPayload, UserRole } from '../../types/index.js';
 import { getErrorDetails } from '../../utils/errors.js';
@@ -579,6 +580,146 @@ export class AuthService {
     }
 
     return this.generateTokens(user.id, user.role, user.nickname);
+  }
+
+  /**
+   * Signs in or registers a user using a Google OAuth ID token or access token.
+   * Verifies the token directly with Google and enforces `GOOGLE_CLIENT_ID` audience match.
+   */
+  static async googleAuth(input: GoogleAuthInput) {
+    const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (!googleClientId) {
+      throw createAuthError(
+        'Google Sign-In is not configured on the server yet. Please sign in with email or phone.',
+        503,
+        'GOOGLE_AUTH_NOT_CONFIGURED'
+      );
+    }
+
+    let email = '';
+    let emailVerified = false;
+    let displayName = '';
+
+    if (input.idToken) {
+      const res = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(input.idToken)}`,
+        { signal: AbortSignal.timeout(10000) }
+      );
+      if (!res.ok) {
+        throw createAuthError('Could not verify your Google sign-in token.', 401, 'GOOGLE_TOKEN_INVALID');
+      }
+      const payload = (await res.json()) as {
+        aud?: string;
+        email?: string;
+        email_verified?: string | boolean;
+        given_name?: string;
+        name?: string;
+      };
+      if (payload.aud !== googleClientId) {
+        throw createAuthError('Google token audience mismatch.', 401, 'GOOGLE_AUDIENCE_MISMATCH');
+      }
+      email = payload.email || '';
+      emailVerified = payload.email_verified === true || payload.email_verified === 'true';
+      displayName = payload.given_name || payload.name || '';
+    } else if (input.accessToken) {
+      const [infoRes, userRes] = await Promise.all([
+        fetch(
+          `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(input.accessToken)}`,
+          { signal: AbortSignal.timeout(10000) }
+        ),
+        fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${input.accessToken}` },
+          signal: AbortSignal.timeout(10000),
+        }),
+      ]);
+
+      if (!infoRes.ok || !userRes.ok) {
+        throw createAuthError('Could not verify your Google session.', 401, 'GOOGLE_TOKEN_INVALID');
+      }
+
+      const tokenInfo = (await infoRes.json()) as { aud?: string };
+      if (tokenInfo.aud !== googleClientId) {
+        throw createAuthError('Google token audience mismatch.', 401, 'GOOGLE_AUDIENCE_MISMATCH');
+      }
+
+      const userInfo = (await userRes.json()) as {
+        email?: string;
+        email_verified?: boolean;
+        given_name?: string;
+        name?: string;
+      };
+      email = userInfo.email || '';
+      emailVerified = userInfo.email_verified === true;
+      displayName = userInfo.given_name || userInfo.name || '';
+    }
+
+    const normalizedContact = normalizeContact(email);
+    if (!normalizedContact || !normalizedContact.includes('@') || !emailVerified) {
+      throw createAuthError(
+        'Please use a verified Google email address.',
+        401,
+        'GOOGLE_EMAIL_UNVERIFIED'
+      );
+    }
+
+    let user = await prisma.user.findUnique({
+      where: { contact: normalizedContact },
+      select: {
+        id: true,
+        nickname: true,
+        contact: true,
+        contactVerified: true,
+        role: true,
+        ageBand: true,
+        discreetMode: true,
+        createdAt: true,
+      },
+    });
+
+    let isNewUser = false;
+    if (!user) {
+      isNewUser = true;
+      const randomPasswordHash = await HashUtil.hash(crypto.randomBytes(32).toString('hex'));
+      const nickname = (displayName || normalizedContact.split('@')[0] || 'Friend').trim().slice(0, 50);
+
+      user = await prisma.user.create({
+        data: {
+          nickname: nickname.length >= 2 ? nickname : 'Friend',
+          contact: normalizedContact,
+          contactVerified: true,
+          passwordHash: randomPasswordHash,
+          ageBand: input.ageBand,
+        },
+        select: {
+          id: true,
+          nickname: true,
+          contact: true,
+          contactVerified: true,
+          role: true,
+          ageBand: true,
+          discreetMode: true,
+          createdAt: true,
+        },
+      });
+    } else if (!user.contactVerified) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { contactVerified: true },
+        select: {
+          id: true,
+          nickname: true,
+          contact: true,
+          contactVerified: true,
+          role: true,
+          ageBand: true,
+          discreetMode: true,
+          createdAt: true,
+        },
+      });
+    }
+
+    const tokens = await this.generateTokens(user.id, user.role, user.nickname);
+    return { user, ...tokens, isNewUser };
   }
 
   /**

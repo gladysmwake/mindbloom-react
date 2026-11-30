@@ -5,20 +5,21 @@
 
 import React from 'react';
 import { View, Text, TouchableOpacity, Image } from 'react-native';
+import { Home, BookOpen, Sparkles, Headphones, Users, Gamepad2 } from 'lucide-react-native';
 import { COMPANION_MAP } from '../../constants/companions';
 import { useTheme } from '../../theme/ThemeContext';
 import { NavbarAudioPlayer } from '../../core/audio/AudioPlayerContext';
 
 const NAV_ITEMS = [
-  { id: 'home', label: 'Home' },
-  { id: 'journal', label: 'Journal' },
-  { id: 'aurora', label: 'Aurora AI' },
-  { id: 'soundscapes', label: 'Chill & Soundscapes' },
-  { id: 'baraza', label: 'Community Baraza' },
+  { id: 'home', label: 'Home', Icon: Home },
+  { id: 'journal', label: 'Journal', Icon: BookOpen },
+  { id: 'aurora', label: 'Aurora AI', Icon: Sparkles },
+  { id: 'soundscapes', label: 'Chill & Soundscapes', Icon: Headphones },
+  { id: 'baraza', label: 'Community Baraza', Icon: Users },
 ];
 
 const GROWTH_ITEMS = [
-  { id: 'arcade', label: 'Blooms Arcade' },
+  { id: 'arcade', label: 'Blooms Arcade', Icon: Gamepad2 },
   { id: 'sanctuary', label: 'My Profile' },
 ];
 
@@ -33,7 +34,15 @@ export const SidebarNav = ({
   const companion = COMPANION_MAP[companionKey] || COMPANION_MAP.noodle;
 
   return (
-    <View style={[styles.sidebar, { backgroundColor: theme.sidebarBg, borderRightColor: theme.divider }]}>
+    <View
+      style={[
+        styles.sidebar,
+        {
+          backgroundColor: theme.sidebarBg,
+          borderColor: theme.divider,
+        },
+      ]}
+    >
       {/* Brand Header */}
       <View style={styles.brandContainer}>
         <Text style={[styles.brandTitle, { color: theme.accent }]}>mindbloom</Text>
@@ -43,7 +52,12 @@ export const SidebarNav = ({
       <View style={styles.section}>
         <Text style={[styles.sectionHeader, { color: theme.textMuted }]}>YOUR SANCTUARY</Text>
         {NAV_ITEMS.map((item) => {
-          const isActive = activeRoute === item.id;
+          const isActive =
+            activeRoute === item.id ||
+            (item.id === 'soundscapes' && activeRoute === 'chill') ||
+            (item.id === 'baraza' && activeRoute === 'community');
+          const Icon = item.Icon;
+          const iconColor = isActive ? theme.accent : theme.textSecondary;
           return (
             <TouchableOpacity
               key={item.id}
@@ -54,6 +68,7 @@ export const SidebarNav = ({
               onPress={() => onNavigate?.(item.id)}
               activeOpacity={0.8}
             >
+              {Icon && <Icon color={iconColor} size={18} strokeWidth={2.1} />}
               <Text
                 style={[
                   styles.navLabel,
@@ -74,6 +89,8 @@ export const SidebarNav = ({
         {GROWTH_ITEMS.map((item) => {
           const isActive = activeRoute === item.id;
           const isSanctuary = item.id === 'sanctuary';
+          const Icon = item.Icon;
+          const iconColor = isActive ? theme.accent : theme.textSecondary;
 
           return (
             <TouchableOpacity
@@ -85,7 +102,7 @@ export const SidebarNav = ({
               onPress={() => onNavigate?.(item.id)}
               activeOpacity={0.8}
             >
-              {isSanctuary && (
+              {isSanctuary ? (
                 <View style={[styles.mascotIconWrap, { backgroundColor: theme.sidebarBg, borderColor: theme.cardBg }]}>
                   <Image
                     source={companion.image}
@@ -93,6 +110,8 @@ export const SidebarNav = ({
                     resizeMode="cover"
                   />
                 </View>
+              ) : (
+                Icon && <Icon color={iconColor} size={18} strokeWidth={2.1} />
               )}
               <Text
                 style={[

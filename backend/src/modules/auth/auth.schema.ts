@@ -52,9 +52,22 @@ export const resetPasswordSchema = z.object({
   }),
 });
 
+export const googleAuthSchema = z.object({
+  body: z
+    .object({
+      idToken: z.string().min(1).optional(),
+      accessToken: z.string().min(1).optional(),
+      ageBand: z.enum(['TEEN_13_17', 'YOUNG_ADULT_18_24', 'ADULT_25_PLUS']).optional(),
+    })
+    .refine((data) => Boolean(data.idToken || data.accessToken), {
+      message: 'Google authentication token is required.',
+    }),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>['body'];
 export type LoginInput = z.infer<typeof loginSchema>['body'];
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>['body'];
 export type SendOtpInput = z.infer<typeof sendOtpSchema>['body'];
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>['body'];
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>['body'];
+export type GoogleAuthInput = z.infer<typeof googleAuthSchema>['body'];
