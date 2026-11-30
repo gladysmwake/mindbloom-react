@@ -1,4 +1,4 @@
-﻿-- MindBloom ER Diagram Schema
+-- MindBloom ER Diagram Schema
 -- See backend/prisma/schema.prisma for the full Prisma schema.
 -- This SQL is for DrawSQL import and documentation purposes.
 
