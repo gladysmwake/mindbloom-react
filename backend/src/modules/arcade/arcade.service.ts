@@ -174,8 +174,12 @@ export class ArcadeService {
       },
     });
 
+    const currentLevel = input.currentLevel ?? 1;
+    const score = input.score ?? 0;
+    const timeSpentSecs = input.timeSpentSecs ?? 0;
+
     const newHighScore = Math.max(
-      input.score,
+      score,
       input.highScore ?? 0,
       existing?.highScore ?? 0
     );
@@ -188,22 +192,22 @@ export class ArcadeService {
         },
       },
       update: {
-        currentLevel: input.currentLevel,
-        score: input.score,
+        currentLevel,
+        score,
         highScore: newHighScore,
         statePayload: input.statePayload ?? undefined,
-        timeSpentSecs: { increment: input.timeSpentSecs },
+        timeSpentSecs: timeSpentSecs > 0 ? { increment: timeSpentSecs } : undefined,
         lastPlayedAt: new Date(),
       },
       create: {
         userId,
         gameId: input.gameId,
         gameTitle: input.gameTitle,
-        currentLevel: input.currentLevel,
-        score: input.score,
+        currentLevel,
+        score,
         highScore: newHighScore,
         statePayload: input.statePayload ?? undefined,
-        timeSpentSecs: input.timeSpentSecs,
+        timeSpentSecs,
         lastPlayedAt: new Date(),
       },
     });
